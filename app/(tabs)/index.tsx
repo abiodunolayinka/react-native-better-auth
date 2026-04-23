@@ -1,31 +1,172 @@
-import { StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import EditScreenInfo from '@/components/EditScreenInfo';
-import { Text, View } from '@/components/Themed';
+import { useAuth } from '@/components/AuthProvider';
+import { signOut } from '@/lib/auth-client';
 
 export default function TabOneScreen() {
+  const router = useRouter();
+  const { session, refetch } = useAuth();
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const displayName = useMemo(() => {
+    const userName = session?.user?.name?.trim();
+    if (userName) {
+      return userName;
+    }
+    return session?.user?.email ?? 'there';
+  }, [session?.user?.email, session?.user?.name]);
+
+  const onLogout = async () => {
+    setError(null);
+    setSubmitting(true);
+
+    const { error: signOutError } = await signOut();
+    setSubmitting(false);
+
+    if (signOutError) {
+      setError(signOutError.message ?? 'Unable to log out right now.');
+      return;
+    }
+
+    await refetch();
+    router.replace('/sign-in');
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>Tab One</Text>
-      <View style={styles.separator} lightColor="#eee" darkColor="rgba(255,255,255,0.1)" />
-      <EditScreenInfo path="app/(tabs)/index.tsx" />
+    <View style={styles.screen}>
+      <View style={styles.bgBubbleTop} />
+      <View style={styles.bgBubbleBottom} />
+
+      <View style={styles.heroCard}>
+        <Text style={styles.eyebrow}>Authenticated Session</Text>
+        <Text style={styles.title}>Welcome, {displayName}</Text>
+        <Text style={styles.subtitle}>
+          You are inside a protected route powered by Better Auth + Expo Router.
+        </Text>
+
+        <View style={styles.infoBlock}>
+          <Text style={styles.infoLabel}>Signed-in email</Text>
+          <Text style={styles.infoValue}>{session?.user?.email ?? 'No email found'}</Text>
+        </View>
+
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+        <Pressable
+          onPress={onLogout}
+          disabled={submitting}
+          style={[styles.logoutButton, submitting && styles.logoutButtonDisabled]}
+        >
+          {submitting ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={styles.logoutText}>Logout</Text>
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screen: {
     flex: 1,
-    alignItems: 'center',
+    backgroundColor: '#F4F1EA',
+    padding: 20,
     justifyContent: 'center',
   },
-  title: {
-    fontSize: 20,
-    fontWeight: 'bold',
+  bgBubbleTop: {
+    position: 'absolute',
+    width: 220,
+    height: 220,
+    borderRadius: 999,
+    backgroundColor: '#FFD68A',
+    top: -40,
+    right: -30,
+    opacity: 0.55,
   },
-  separator: {
-    marginVertical: 30,
-    height: 1,
-    width: '80%',
+  bgBubbleBottom: {
+    position: 'absolute',
+    width: 280,
+    height: 280,
+    borderRadius: 999,
+    backgroundColor: '#B7D3FF',
+    bottom: -90,
+    left: -70,
+    opacity: 0.45,
+  },
+  heroCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+    borderWidth: 1,
+    borderColor: '#EAE4D9',
+    shadowColor: '#2F2F2F',
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 3,
+    gap: 12,
+  },
+  eyebrow: {
+    fontSize: 12,
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: '#8A6A37',
+    fontWeight: '700',
+  },
+  title: {
+    fontSize: 28,
+    lineHeight: 34,
+    fontWeight: '800',
+    color: '#141414',
+  },
+  subtitle: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#4B5563',
+  },
+  infoBlock: {
+    marginTop: 4,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#FAFAFB',
+    padding: 12,
+    gap: 4,
+  },
+  infoLabel: {
+    fontSize: 12,
+    color: '#6B7280',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    fontWeight: '700',
+  },
+  infoValue: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#111827',
+  },
+  errorText: {
+    color: '#B91C1C',
+    fontSize: 13,
+  },
+  logoutButton: {
+    marginTop: 6,
+    height: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#111827',
+  },
+  logoutButtonDisabled: {
+    opacity: 0.7,
+  },
+  logoutText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
   },
 });
